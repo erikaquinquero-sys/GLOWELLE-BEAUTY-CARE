@@ -25,11 +25,11 @@ const customerSections = [
         label: 'Explore the Collection',
     },
     {
-        title: 'My Orders',
-        description: 'View your order history and track your purchases.',
+        title: 'My Orders & Track Order',
+        description: 'View your purchases and follow your order progress.',
         path: '/customer/orders',
         icon: ClipboardList,
-        label: 'View Your Orders',
+        label: 'Track Your Orders',
     },
     {
         title: 'My Profile',
@@ -137,7 +137,7 @@ export function CustomerDashboard() {
                                 className="inline-flex items-center gap-2 rounded-full border border-rose-gold/35 bg-white/70 px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.13em] text-rose-gold-deep transition hover:bg-white"
                             >
                                 <Package className="h-4 w-4" />
-                                My Orders
+                                Track My Order
                             </Link>
                         </div>
                     </div>
@@ -169,12 +169,16 @@ export function CustomerDashboard() {
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                     {customerSections.map((section, index) => {
                         const Icon = section.icon
+                        const isOrders = section.path === '/customer/orders'
 
                         return (
                             <Link
                                 key={section.path}
                                 to={section.path}
-                                className="group relative overflow-hidden rounded-[1.5rem] border border-rose-gold/15 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-rose-gold/40 hover:shadow-beauty sm:p-7"
+                                className={`group relative overflow-hidden rounded-[1.5rem] border bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-beauty sm:p-7 ${isOrders
+                                        ? 'border-rose-gold/40 ring-1 ring-rose-gold/15'
+                                        : 'border-rose-gold/15 hover:border-rose-gold/40'
+                                    }`}
                             >
                                 <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-blush-soft/60 transition-transform duration-300 group-hover:scale-125" />
 
