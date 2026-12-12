@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../../contexts/AuthContext'
 import { getSupabaseClient } from '../../lib/supabase'
 
 type InventoryItem = {
@@ -26,6 +27,7 @@ type MovementType =
 
 export function StaffInventoryPage() {
     const navigate = useNavigate()
+    const { handleSessionError } = useAuth()
 
     const [inventory, setInventory] = useState<InventoryItem[]>([])
     const [loading, setLoading] = useState(true)
@@ -71,6 +73,7 @@ export function StaffInventoryPage() {
 
             setInventory((data ?? []) as unknown as InventoryItem[])
         } catch (err) {
+            if (await handleSessionError(err)) return
             setError(
                 err instanceof Error
                     ? err.message
@@ -79,7 +82,7 @@ export function StaffInventoryPage() {
         } finally {
             setLoading(false)
         }
-    }, [])
+    }, [handleSessionError])
 
     useEffect(() => {
         void loadInventory()
@@ -158,6 +161,7 @@ export function StaffInventoryPage() {
 
             await loadInventory()
         } catch (err) {
+            if (await handleSessionError(err)) return
             setError(
                 err instanceof Error
                     ? err.message

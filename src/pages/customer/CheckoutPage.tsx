@@ -10,6 +10,7 @@ import {
     Sparkles,
 } from 'lucide-react'
 import { Container } from '../../components/ui/Container'
+import { useAuth } from '../../contexts/AuthContext'
 import { getSupabaseClient } from '../../lib/supabase'
 
 type Address = {
@@ -68,6 +69,7 @@ function addressText(address: Address) {
 
 export function CheckoutPage() {
     const navigate = useNavigate()
+    const { user, handleSessionError } = useAuth()
 
     const [addresses, setAddresses] = useState<Address[]>([])
     const [shippingAddressId, setShippingAddressId] = useState('')
@@ -90,22 +92,17 @@ export function CheckoutPage() {
         setError('')
 
         try {
-            const supabase = getSupabaseClient()
-
-            const { data: authData, error: authError } =
-                await supabase.auth.getUser()
-
-            if (authError) throw authError
-
-            if (!authData.user) {
-                navigate('/login')
+            if (!user) {
+                navigate('/customer/login', { replace: true })
                 return
             }
+
+            const supabase = getSupabaseClient()
 
             const { data: customer, error: customerError } = await supabase
                 .from('customers')
                 .select('id')
-                .eq('profile_id', authData.user.id)
+                .eq('profile_id', user.id)
                 .maybeSingle()
 
             if (customerError) throw customerError
@@ -213,13 +210,14 @@ export function CheckoutPage() {
                 subtotal,
             })
         } catch (err) {
+            if (await handleSessionError(err)) return
             setError(
                 err instanceof Error ? err.message : 'Unable to load checkout.',
             )
         } finally {
             setLoading(false)
         }
-    }, [navigate])
+    }, [handleSessionError, navigate, user])
 
     useEffect(() => {
         void loadCheckout()

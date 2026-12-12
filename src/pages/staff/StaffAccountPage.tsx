@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../../contexts/AuthContext'
 import { getSupabaseClient } from '../../lib/supabase'
 
 type Profile = {
@@ -27,6 +28,7 @@ type Permission = {
 
 export function StaffAccountPage() {
     const navigate = useNavigate()
+    const { user, signOut, handleSessionError } = useAuth()
 
     const [profile, setProfile] = useState<Profile | null>(null)
     const [staff, setStaff] = useState<StaffAccount | null>(null)
@@ -40,24 +42,18 @@ export function StaffAccountPage() {
         setError('')
 
         try {
-            const supabase = getSupabaseClient()
-
-            const { data: authData, error: authError } =
-                await supabase.auth.getUser()
-
-            if (authError) throw authError
-
-            if (!authData.user) {
-                navigate('/login')
+            if (!user) {
+                navigate('/staff/login', { replace: true })
                 return
             }
 
-            setEmail(authData.user.email ?? '')
+            const supabase = getSupabaseClient()
+            setEmail(user.email ?? '')
 
             const { data: profileData, error: profileError } = await supabase
                 .from('profiles')
                 .select('id, full_name, phone, role, is_active, created_at')
-                .eq('id', authData.user.id)
+                .eq('id', user.id)
                 .single()
 
             if (profileError) throw profileError
@@ -68,8 +64,8 @@ export function StaffAccountPage() {
 
             const { data: staffData, error: staffError } = await supabase
                 .from('staff_accounts')
-                .select('employee_code, job_title, employment_status, hired_at')
-                .eq('profile_id', authData.user.id)
+                .select('id, employee_code, job_title, employment_status, hired_at')
+                .eq('profile_id', user.id)
                 .maybeSingle()
 
             if (staffError) throw staffError
@@ -77,15 +73,6 @@ export function StaffAccountPage() {
             let permissionData: Permission[] = []
 
             if (staffData) {
-                const { data: staffAccountRow, error: staffAccountError } =
-                    await supabase
-                        .from('staff_accounts')
-                        .select('id')
-                        .eq('profile_id', authData.user.id)
-                        .single()
-
-                if (staffAccountError) throw staffAccountError
-
                 const { data: assigned, error: permissionError } = await supabase
                     .from('staff_permissions')
                     .select(`
@@ -95,7 +82,7 @@ export function StaffAccountPage() {
               description
             )
           `)
-                    .eq('staff_account_id', staffAccountRow.id)
+                    .eq('staff_account_id', staffData.id)
 
                 if (permissionError) throw permissionError
 
@@ -113,28 +100,28 @@ export function StaffAccountPage() {
             setStaff(staffData as StaffAccount | null)
             setPermissions(permissionData)
         } catch (err) {
+            if (await handleSessionError(err)) return
             setError(
                 err instanceof Error ? err.message : 'Unable to load staff account.',
             )
         } finally {
             setLoading(false)
         }
-    }, [navigate])
+    }, [handleSessionError, navigate, user])
 
     useEffect(() => {
         void loadAccount()
     }, [loadAccount])
 
     async function handleSignOut() {
-        const supabase = getSupabaseClient()
-        const { error: signOutError } = await supabase.auth.signOut()
-
-        if (signOutError) {
-            setError(signOutError.message)
-            return
+        try {
+            await signOut()
+            navigate('/staff/login', { replace: true })
+        } catch (err) {
+            setError(
+                err instanceof Error ? err.message : 'Unable to sign out.',
+            )
         }
-
-        navigate('/login')
     }
 
     if (loading) {

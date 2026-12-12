@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
+import { useAuth } from '../../contexts/AuthContext'
 import { getSupabaseClient } from '../../lib/supabase'
 
 type Supplier = {
@@ -45,6 +46,7 @@ const emptyItem: DraftItem = {
 }
 
 export function PurchaseOrdersPage() {
+    const { user, handleSessionError } = useAuth()
     const [orders, setOrders] = useState<PurchaseOrder[]>([])
     const [suppliers, setSuppliers] = useState<Supplier[]>([])
     const [variants, setVariants] = useState<Variant[]>([])
@@ -246,16 +248,11 @@ export function PurchaseOrdersPage() {
         setSaving(true)
 
         try {
-            const supabase = getSupabaseClient()
-            const { data: userResult, error: userError } =
-                await supabase.auth.getUser()
-
-            if (userError) throw userError
-
-            if (!userResult.user) {
+            if (!user) {
                 throw new Error('Your session has expired. Please log in again.')
             }
 
+            const supabase = getSupabaseClient()
             const currency = [...selectedCurrencies][0]!
 
             const { data: order, error: orderError } = await supabase
@@ -270,7 +267,7 @@ export function PurchaseOrdersPage() {
                     shipping_amount: Number(shipping),
                     total_amount: total,
                     notes: notes.trim() || null,
-                    created_by: userResult.user.id,
+                    created_by: user.id,
                 })
                 .select('id')
                 .single()
@@ -310,6 +307,7 @@ export function PurchaseOrdersPage() {
 
             await loadData()
         } catch (err) {
+            if (await handleSessionError(err)) return
             setError(
                 err instanceof Error
                     ? err.message

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { Container } from '../../components/ui/Container'
 import { BRAND } from '../../config/brand'
+import { useAuth } from '../../contexts/AuthContext'
 import { getSupabaseClient } from '../../lib/supabase'
 
 type CartItem = {
@@ -40,6 +41,7 @@ function peso(value: number) {
 export function CartPage() {
     const navigate = useNavigate()
     const location = useLocation()
+    const { user, handleSessionError } = useAuth()
     const navigationState = location.state as NavigationState | null
 
     const [items, setItems] = useState<CartItem[]>([])
@@ -53,21 +55,17 @@ export function CartPage() {
         setError('')
 
         try {
-            const supabase = getSupabaseClient()
-            const { data: authData, error: authError } =
-                await supabase.auth.getUser()
-
-            if (authError) throw authError
-
-            if (!authData.user) {
-                navigate('/login')
+            if (!user) {
+                navigate('/customer/login', { replace: true })
                 return
             }
+
+            const supabase = getSupabaseClient()
 
             const { data: customer, error: customerError } = await supabase
                 .from('customers')
                 .select('id')
-                .eq('profile_id', authData.user.id)
+                .eq('profile_id', user.id)
                 .maybeSingle()
 
             if (customerError) throw customerError
@@ -249,13 +247,14 @@ export function CartPage() {
 
             setItems(formattedItems)
         } catch (err) {
+            if (await handleSessionError(err)) return
             setError(
                 err instanceof Error ? err.message : 'Unable to load your cart.',
             )
         } finally {
             setLoading(false)
         }
-    }, [navigate, navigationState?.quantity, navigationState?.variantId])
+    }, [handleSessionError, navigate, navigationState?.quantity, navigationState?.variantId, user])
 
     useEffect(() => {
         void loadCart()

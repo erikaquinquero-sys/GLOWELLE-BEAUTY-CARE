@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { Container } from '../../components/ui/Container'
 import { BRAND } from '../../config/brand'
+import { useAuth } from '../../contexts/AuthContext'
 import { getSupabaseClient } from '../../lib/supabase'
 
 type Order = {
@@ -58,6 +59,7 @@ function formatStatus(status: string) {
 
 export function MyOrdersPage() {
     const navigate = useNavigate()
+    const { user, handleSessionError } = useAuth()
 
     const [orders, setOrders] = useState<Order[]>([])
     const [loading, setLoading] = useState(true)
@@ -69,22 +71,17 @@ export function MyOrdersPage() {
         setError('')
 
         try {
-            const supabase = getSupabaseClient()
-
-            const { data: authData, error: authError } =
-                await supabase.auth.getUser()
-
-            if (authError) throw authError
-
-            if (!authData.user) {
-                navigate('/login')
+            if (!user) {
+                navigate('/customer/login', { replace: true })
                 return
             }
+
+            const supabase = getSupabaseClient()
 
             const { data: customer, error: customerError } = await supabase
                 .from('customers')
                 .select('id')
-                .eq('profile_id', authData.user.id)
+                .eq('profile_id', user.id)
                 .maybeSingle()
 
             if (customerError) throw customerError
@@ -112,6 +109,7 @@ export function MyOrdersPage() {
 
             setOrders((data ?? []) as Order[])
         } catch (err) {
+            if (await handleSessionError(err)) return
             setError(
                 err instanceof Error
                     ? err.message
@@ -121,7 +119,7 @@ export function MyOrdersPage() {
             setLoading(false)
             setRefreshing(false)
         }
-    }, [navigate])
+    }, [handleSessionError, navigate, user])
 
     useEffect(() => {
         void loadOrders()

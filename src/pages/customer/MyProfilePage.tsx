@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { Container } from '../../components/ui/Container'
 import { BRAND } from '../../config/brand'
+import { useAuth } from '../../contexts/AuthContext'
 import { getSupabaseClient } from '../../lib/supabase'
 
 type Profile = {
@@ -30,6 +31,7 @@ type Customer = {
 
 export function MyProfilePage() {
     const navigate = useNavigate()
+    const { user, refreshProfile, handleSessionError } = useAuth()
 
     const [profile, setProfile] = useState<Profile | null>(null)
     const [customer, setCustomer] = useState<Customer | null>(null)
@@ -47,24 +49,18 @@ export function MyProfilePage() {
         setError('')
 
         try {
-            const supabase = getSupabaseClient()
-
-            const { data: authData, error: authError } =
-                await supabase.auth.getUser()
-
-            if (authError) throw authError
-
-            if (!authData.user) {
-                navigate('/login')
+            if (!user) {
+                navigate('/customer/login', { replace: true })
                 return
             }
 
-            setEmail(authData.user.email ?? '')
+            const supabase = getSupabaseClient()
+            setEmail(user.email ?? '')
 
             const { data: profileData, error: profileError } = await supabase
                 .from('profiles')
                 .select('id, full_name, phone')
-                .eq('id', authData.user.id)
+                .eq('id', user.id)
                 .single()
 
             if (profileError) throw profileError
@@ -72,7 +68,7 @@ export function MyProfilePage() {
             const { data: customerData, error: customerError } = await supabase
                 .from('customers')
                 .select('id, full_name, email, phone, marketing_opt_in')
-                .eq('profile_id', authData.user.id)
+                .eq('profile_id', user.id)
                 .maybeSingle()
 
             if (customerError) throw customerError
@@ -84,6 +80,8 @@ export function MyProfilePage() {
             setPhone(customerData.phone ?? '')
             setMarketingOptIn(customerData.marketing_opt_in)
         } catch (err) {
+            if (await handleSessionError(err)) return
+
             setError(
                 err instanceof Error
                     ? err.message
@@ -92,7 +90,7 @@ export function MyProfilePage() {
         } finally {
             setLoading(false)
         }
-    }, [navigate])
+    }, [handleSessionError, navigate, user])
 
     useEffect(() => {
         void loadProfile()
@@ -100,6 +98,7 @@ export function MyProfilePage() {
 
     async function handleSave(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
+
         setSaving(true)
         setMessage('')
         setError('')
@@ -118,6 +117,7 @@ export function MyProfilePage() {
 
             const supabase = getSupabaseClient()
 
+            // Save the main account profile.
             const { error: profileError } = await supabase
                 .from('profiles')
                 .update({
@@ -128,6 +128,7 @@ export function MyProfilePage() {
 
             if (profileError) throw profileError
 
+            // Save the customer's personal information.
             const { error: customerError } = await supabase
                 .from('customers')
                 .update({
@@ -139,9 +140,35 @@ export function MyProfilePage() {
 
             if (customerError) throw customerError
 
+            // Update the page immediately without reloading both records.
+            setProfile({
+                ...profile,
+                full_name: name,
+                phone: phoneNumber || null,
+            })
+
+            setCustomer({
+                ...customer,
+                full_name: name,
+                phone: phoneNumber || null,
+                marketing_opt_in: marketingOptIn,
+            })
+
             setMessage('Your profile has been updated.')
-            await loadProfile()
+
+            // Refresh the shared account profile separately.
+            try {
+                await refreshProfile()
+            } catch (refreshError) {
+                if (await handleSessionError(refreshError)) return
+
+                setError(
+                    'Your changes were saved, but your account information could not be refreshed. Please reload the page.',
+                )
+            }
         } catch (err) {
+            if (await handleSessionError(err)) return
+
             setError(
                 err instanceof Error
                     ? err.message
@@ -156,9 +183,11 @@ export function MyProfilePage() {
         return (
             <div className="flex min-h-[60vh] flex-col items-center justify-center bg-ivory px-5 text-center">
                 <UserRound className="h-9 w-9 animate-pulse text-rose-gold" />
+
                 <p className="mt-4 font-display text-2xl text-dark-brown">
                     Preparing your profile...
                 </p>
+
                 <p className="mt-2 text-sm text-warm-brown">
                     Loading your personal information.
                 </p>

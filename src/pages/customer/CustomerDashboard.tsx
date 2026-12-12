@@ -61,7 +61,7 @@ export function CustomerDashboard() {
     async function handleSignOut() {
         try {
             await signOut()
-            navigate('/login', { replace: true })
+            navigate('/customer/login', { replace: true })
         } catch (error) {
             console.error('Sign out failed:', error)
         }

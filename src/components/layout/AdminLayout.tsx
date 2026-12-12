@@ -43,11 +43,16 @@ const navigationGroups = [
 
 export function AdminLayout() {
     const navigate = useNavigate()
-    const { signOut } = useAuth()
+    const { profile, signOut } = useAuth()
 
     async function handleSignOut() {
-        await signOut()
-        navigate('/login')
+        try {
+            await signOut()
+        } catch (error) {
+            console.error('Admin sign out error:', error)
+        } finally {
+            navigate('/admin/login', { replace: true })
+        }
     }
 
     return (
@@ -136,7 +141,7 @@ export function AdminLayout() {
                     <div className="hidden items-center gap-2 rounded-full border border-[#ead7d0] bg-white px-4 py-2 sm:flex">
                         <span className="text-[#b77b6f]">✧</span>
                         <span className="text-xs font-semibold text-[#765c53]">
-                            Administrator
+                            {profile?.full_name || 'Administrator'}
                         </span>
                     </div>
                 </header>

@@ -57,7 +57,10 @@ export function AppRouter() {
     <BrowserRouter>
       <Routes>
         {/* Authentication */}
-        <Route path="/login" element={<LoginPage />} />
+        <Route path="/login" element={<LoginPage portal="any" />} />
+        <Route path="/customer/login" element={<LoginPage portal="customer" />} />
+        <Route path="/staff/login" element={<LoginPage portal="staff" />} />
+        <Route path="/admin/login" element={<LoginPage portal="admin" />} />
         <Route path="/register" element={<RegisterPage />} />
 
         {/* Customer Routes */}
